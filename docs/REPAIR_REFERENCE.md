@@ -1,59 +1,63 @@
-# Advanced AxMath repair reference
+# AxMath 与 Word 排错手册
 
+先定位本次出问题的题号、段落或公式序号。有 `NEXT_ACTION.json` 时按诊断类别入手。依据当前源稿、工作稿和哈希修复具体目标，修后核对受影响范围。
 
-## Current AxMath formula gate (2026-11-14)
+## 按看到的问题查找
 
-Lower lim scripts must use AxMath-stable \underset{...}{\lim}; \lim\limits and \lim\nolimits are forbidden. Large integrals use \int, never \smallint. Generate the text/math boundary correctly before calling the official macro; do not recover ordinary Chinese labels from a damaged OLE export. Follow the first-pass contract in AXMATH_CONVERSION_WORKFLOW.md.
+| 现象 | 先检查哪里 |
+|---|---|
+| 有图号但看不到图，或分图缺了一块 | [题图与图号](LAYOUT_RULES.md#四题图与图号)。对照原 PDF 或完整原稿，找回原图并核对它在所属题内的实际显示。 |
+| 题号居中、单独一行、跳号或出现折叠箭头 | [题号与标题样式](NUMBERING_AND_OUTLINE.md)。确认题号段落角色及实际显示值，再检查自动列表、标题继承与对齐。 |
+| 小节标题没起新页、题被拆开、页首被空段推低 | [起页与分页](MATH_LAYOUT_REFERENCE.md#4-起页与分页)。核对标题组和题组的起止页，定位需要调整的 Enter 空段。 |
+| 手调稿留白丢了，或答题区太少 | [确认原稿与手调范围](MATH_LAYOUT_REFERENCE.md#1-确认来源与参考稿) → [答题留白](MATH_LAYOUT_REFERENCE.md#3-答题留白)。对照同类题的可写高度。 |
+| 页数没刷新，或怀疑分页选项仍开着 | [Word 重分页和实测页数](MATH_LAYOUT_REFERENCE.md#5-样页验收与交付) · [四项分页设置检查](LAYOUT_RULES.md#五首轮门槛和验收)。 |
+| MinerU 排队、卡住、ZIP 无 DOCX | [MinerU 状态与错误码](MINERU_API.md#按问题定位)。从已有任务记录继续。 |
+| 转换中断、Word COM 报错或弹窗卡住 | [官方批次与续跑](AXMATH_CONVERSION_WORKFLOW.md#2-官方批次与中断续跑) · [Word COM](#word-com-卡住或退出)。 |
+| 页面背景、边框消失 | [恢复页面背景和边框](#恢复页面背景和边框)。 |
 
-This is exception-only operational detail extracted verbatim from the 2026-10-08 Skill baseline. Current `SKILL.md` has priority; consult this file only if the prescribed diagnostic class or Word/COM failure requires it. Never follow an old handoff instead of current frozen-source evidence.
+## 按诊断类别查找
 
-## Legacy OLE handling
+| `NEXT_ACTION.json` 结果或公式现象 | 对应操作 |
+|---|---|
+| `ready_for_strict_final_compare` | 进入[诊断后的步骤](AXMATH_CONVERSION_WORKFLOW.md#1-预检正式转换与诊断)，处理已登记的正文目标并验收。 |
+| `STOP_UNHANDLED_EMBEDDED_MATH` | [旧式或未知公式对象](#旧式或未知公式对象)。 |
+| `STOP_UNEXPLAINED_COUNT_GAP` 或残留 OfficeMath | [数量异常](#数量异常或仍有-officemath)。先对齐源对象和现有对象。 |
+| `STOP_CONTENT_DRIFT` | 按编号、题目锚点和源稿定位正文改动，恢复未经授权的内容变化，重新诊断。 |
+| `M1_MULTISIBLING_OMATHPARA` | [M1 多公式同段合并](#m1-多公式同段合并)。 |
+| `M2_SOURCE_VISUAL_WRAP_LOSS` | [M2 原稿换行丢失并越界](#m2-原稿换行丢失并越界) · [M2-B 按原有视觉行拆分](#m2-b-按原有视觉行拆分)。 |
+| 方程乱码、黑块、空公式或数学字符丢失 | [E 内部公式和数学语义](#e-内部公式和数学语义)。先导出对应公式，按冻结源式核对。 |
+| 行内公式被撑大或脱离题文 | [A 行内公式变大或脱离题文](#a-行内公式变大或脱离题文)。 |
+| 非行内公式内部尺寸异常 | [B 非行内公式内部尺寸异常](#b-非行内公式内部尺寸异常)。 |
+| 公式正确但 Word 外框不合适 | [C 只有外部 OLE 框尺寸异常](#c-只有外部-ole-框尺寸异常)。 |
+| 内部公式正确但预览不符 | [D 预览与内部内容不一致](#d-预览与内部内容不一致)。 |
+| `STANDALONE_DISPLAY_ALIGNMENT_VISUAL` | [独立显示公式偏离居中](#独立显示公式偏离居中)。先做视觉对照。 |
+| 撇号或集合符号有疑点 | [撇号和集合符号](#撇号和集合符号)。 |
 
-For `Equation.3`, `Equation.DSMT4`, MathType variants, or unknown OLE, use `embedded_object_inventory.py` to locate the story, paragraph and ProgID. Preserve the original source and hash. If the user permits OfficeMath, review each object and rebuild verified mathematical content as editable OfficeMath on a separate DOCX, then inspect it before conversion. If the user forbids Equation/OfficeMath, do not use that rebuilding route; follow the AxMath-only boundary in `SKILL.md` and report any unresolved objects. Do not automatically confirm the Word conversion dialog for all formulas. Verify prime orders and indices manually; unknown OLE is not necessarily a formula. Keep the mapping and both source versions.
+## 旧式或未知公式对象
 
-## 4. Formula count is a state machine, not a yes/no check
+For `Equation.3`, `Equation.DSMT4`, MathType variants, or unknown OLE, use `embedded_object_inventory.py` to locate the story, paragraph and ProgID. Preserve the original source and hash. If the user permits OfficeMath, review each object and rebuild verified mathematical content as editable OfficeMath on a separate DOCX, then inspect it before conversion. If Equation/OfficeMath is forbidden for this task, use the permitted AxMath-only route when available and report any unresolved objects. Do not automatically confirm the Word conversion dialog for all formulas. Verify prime orders and indices manually; unknown OLE is not necessarily a formula. Keep the mapping and both source versions.
 
-
+## 数量与结构
 
 `source_math_structure.py` inspects the frozen source before repair.
 
-
-
-### State: exact
-
-
+### 数量与残留均通过
 
 `candidate AxMath == source raw OfficeMath` and residual OfficeMath is zero. Proceed to geometry/semantic diagnosis.
 
-
-
-### State M1: known multi-sibling collapse
-
-
+### M1 多公式同段合并
 
 A source `m:oMathPara` may contain several **direct sibling `m:oMath` children**. Word exposes those children individually through `OMaths`, while AxMath batch conversion can collapse the whole display group into one OLE.
 
-
-
 If:
-
-
 
 > source raw count − candidate AxMath count == frozen source multi-sibling extra-node count
 
-
-
 then the gap is a known `M1_MULTISIBLING_OMATHPARA` signature, not unexplained formula loss.
-
-
 
 Do **not** declare the missing objects randomly lost, tune width/height, chase page count, or run geometry calibration before M1 is fixed.
 
-
-
 Build the frozen-source map:
-
-
 
 ```powershell
 
@@ -61,11 +65,7 @@ python scripts\build_source_tex_map.py multisibling --source "<frozen-source.doc
 
 ```
 
-
-
 Repair to a new copy:
-
-
 
 ```powershell
 
@@ -73,40 +73,23 @@ powershell -File scripts\repair_multisibling_groups.ps1 -InputDocx "<working.doc
 
 ```
 
-
-
-M1 is the **only** structural class in which one collapsed AxMath is intentionally replaced by several AxMath objects, because the frozen source itself contains several raw OfficeMath children. The script verifies the exact expected count increase, OfficeMath=0, paragraph stability, and map/input SHA binding.
-
-
+M1 restores several original OfficeMath children collapsed into one AxMath. [M2-B](#m2-b-按原有视觉行拆分) is a separate route to restore verified visual rows of a single source formula. The script verifies the exact expected count increase, OfficeMath=0, paragraph stability, and map/input SHA binding.
 
 Then run `diagnose_after_conversion.py` again.
 
-
-
-### State: unexplained loss / excess / residual OfficeMath
-
-
+### 数量异常或仍有 OfficeMath
 
 Stop mutation. Do not call it M1 unless the frozen structure proves the exact signature. Formula identity must be resolved before geometry/layout repair.
 
-## 5. Mandatory repair classes after counts are exact
-
-
+## 公式语义与版式
 
 `diagnose_after_conversion.py` is the dispatcher. `formula_geometry_audit.py` is diagnostic evidence, not an auto-mutator.
 
-
-
-### Class E — semantic/internal AxMath content is wrong
-
-
+### E 内部公式和数学语义
 
 Examples:
 
-
-
 - complex source formula became a tiny AxMath shell;
-
 
 - phone screenshot shows a black block, garbage glyphs, or a one-character inline formula that looks like slashes on desktop;
 
@@ -115,8 +98,6 @@ Examples:
 - AxMath→TeX export is empty, contains control characters, or disagrees with frozen OMML;
 
 - source contains prime/derivative markers and roundtrip is risky.
-
-
 
 First locate the **final candidate's AxMath ordinal** using nearby question/paragraph/formula anchors. Page numbers can move after reflow and are not object identities. When the source-to-final count is exact, match that ordinal to frozen OfficeMath. For a validated M2-B split, use the repair ledger's mapping instead of assuming ordinal equality. The source of truth is the **frozen OfficeMath**, never the damaged AxMath export.
 
@@ -133,8 +114,6 @@ The review records source OMML XML/hash/text, source-derived TeX when available,
 
 Production route:
 
-
-
 1. Export frozen-source Word LaTeX when useful with `export_source_word_latex.ps1`.
 
 2. Treat COM success as insufficient. Word can emit non-empty malformed linear math containing control characters, placeholder glyphs such as `▒`, `〖`, `〗`, or broken constructs.
@@ -149,19 +128,11 @@ The approved map can use `working_paragraph_index` plus `working_paragraph_axmat
 
 Do not use a damaged AxMath object's own exported TeX as the semantic donor.
 
-
-
 Prime/derivative semantics are a **mandatory semantic route, independent of layout**. `formula_geometry_audit.py` reports every frozen-source formula containing `'`, `′`, `″`, `‴`, `⁗` or equivalent prime-like markers in `prime_semantic_candidates`; do not wait for a geometry warning. Before any source-semantic donor is approved, run `normalize_axmath_tex.py`. The AxMath 2.7.0.58 contract has been verified both from its parser-token table and real Word+AxMath round trips: **first derivative = `\prime`, second = `''`, third = `'''`**. Examples: `F′(x) → F\prime(x)`, `F″(x) → F''(x)`, `F‴(ξ) → F'''(ξ)`, `y′² → {y\prime}^{2}`. Raw Unicode `‴` is source evidence only: direct `AMSTeX2AM` input round-trips as `?` on this version. `repair_axmath_from_approved_tex.ps1`, M1 repair, and M2-B visual-line repair all hard-reject noncanonical prime literals and re-export prime-bearing donors through real AxMath before writing them into the working DOCX.
 
-
-
-### M2 — source visual wrap is lost and AxMath overflows the right boundary
-
-
+### M2 原稿换行丢失并越界
 
 This is the long-formula bug from production:
-
-
 
 - one source OfficeMath object is rendered by Word across multiple visual lines;
 
@@ -169,11 +140,7 @@ This is the long-formula bug from production:
 
 - that OLE crosses the measured paragraph/page text-right boundary.
 
-
-
 Detection is evidence-based:
-
-
 
 - source snapshot proves the formula spans visual lines;
 
@@ -181,15 +148,9 @@ Detection is evidence-based:
 
 - the AxMath right edge actually crosses that measured boundary.
 
-
-
 **No arbitrary `width > N pt` threshold may trigger M2.** Table cells and multi-column sections stay review-only unless their real bounds are measured.
 
-
-
 Export the frozen source's actual visual lines:
-
-
 
 ```powershell
 
@@ -197,11 +158,7 @@ powershell -File scripts\export_source_visual_lines.ps1 -SourceDocx "<frozen-sou
 
 ```
 
-
-
 The extractor:
-
-
 
 - does not load AxMath while source `OMath.Range` objects are alive;
 
@@ -217,11 +174,7 @@ The extractor:
 
 - verifies frozen-source SHA before/after.
 
-
-
 Build the aligned one-object repair map:
-
-
 
 ```powershell
 
@@ -229,11 +182,7 @@ python scripts\build_source_tex_map.py visual-wrap --visual-report "<visual-line
 
 ```
 
-
-
 Apply it:
-
-
 
 ```powershell
 
@@ -241,31 +190,17 @@ powershell -File scripts\repair_axmath_from_approved_tex.ps1 -InputDocx "<workin
 
 ```
 
-
-
 The map combines source-derived lines into one `aligned` TeX donor. `AMSTeX2AM` then creates **one real `Equation.AxMath` object**.
-
-
 
 **M2-A invariant:** when the repair contract is an internal `aligned` multi-line AxMath, one source formula stays one AxMath object. **Do not generalize this to all M2 cases.**
 
-
-
 This M2-A route is empirically verified on the production machine: a synthetic three-line `aligned` donor and a real four-line long-formula donor each converted into exactly one AxMath object.
 
-
-
-#### M2-B — preserve frozen-source visual rows as multiple AxMath objects
-
-
+#### M2-B 按原有视觉行拆分
 
 Use M2-B when the source/formal reference clearly treats the derivation as separate visual mathematics rows, or when production evidence proves that exact row restoration is required. This is the route that fixed 24 long-formula paragraphs in the real `待排版5` document.
 
-
-
 If the task starts from a known textual boundary, first run:
-
-
 
 ```powershell
 
@@ -273,11 +208,7 @@ python scripts\diagnose_local_layout.py --source "<frozen-source.docx>" --workin
 
 ```
 
-
-
 It proves a unique source/working anchor, a stable paragraph offset, and only selects formulas whose frozen source is genuinely multi-line. Then follow the generated plan:
-
-
 
 ```powershell
 
@@ -289,43 +220,23 @@ python scripts\validate_local_visual_line_repair.py --baseline "<working.docx>" 
 
 ```
 
-
-
 For M2-B, **one proven source visual row → one AxMath object**, separated by Word soft line breaks in the same paragraph. The split points come only from frozen-source visual lines; never from character count, guessed `=` positions, screen width, or arbitrary pixels.
-
-
 
 M2-B intentionally increases AxMath object count. This is allowed only when the hash-bound `axmath-local-layout-repair-ledger/v1` proves the exact expected count increase, unchanged frozen prefix, unchanged non-math text, unchanged source SHA, and every target-row contract. Final comparison must receive that ledger via `--repair-ledger`.
 
-
-
 The real M2 invariant is therefore: **preserve frozen-source semantics and visual structure**. Do not force `1 source OfficeMath = 1 AxMath` when a validated visual-row split is required; equally, do not split merely because an object is wide.
 
-
-
-### Class A — source inline formula became giant/display or broke a same-line group
-
-
+### A 行内公式变大或脱离题文
 
 Use `repair_axmath_inline_roundtrip.ps1` only for visually confirmed low-semantic-risk culprit(s), maximum 12 reviewed ordinals per invocation.
 
-
-
 Route: `AxMath → AMSAM2TeX → exactly one $...$ → AMSTeX2AM`.
-
-
 
 A broken group is evidence that something is wrong, not permission to roundtrip every member. If `AMSAM2TeX` is empty, contains control characters, or the source has prime/derivative semantics, abandon Class A for that ordinal and use Class E.
 
-
-
-### Class B — remaining non-inline internal metric problem
-
-
+### B 非行内公式内部尺寸异常
 
 `rebuild_axmath_baselines.ps1` / `ConvertAMERebuild` is **probe-only**:
-
-
 
 - maximum 3 explicit ordinals;
 
@@ -333,35 +244,19 @@ A broken group is evidence that something is wrong, not permission to roundtrip 
 
 - if AxMath count changes, content collapses to a tiny shell, OLE hangs, or semantics/geometry regress, abandon Class B for that document and route affected formulas through Class E.
 
-
-
 Never turn a failed probe into a batch.
 
-
-
-### Class C — external Word OLE box only
-
-
+### C 只有外部 OLE 框尺寸异常
 
 Use `calibrate_axmath_boxes.py` only when evidence proves the internal formula is correct and only the external Word OLE shell is wrong.
 
-
-
 It must update width/height, `dxaOrig/dyaOrig`, and `w:position` coherently. Plans are recommendations only; explicit reviewed ordinals are required. No global percentage sweeps.
 
-
-
-### Class D — preview/cache differs from real OLE content
-
-
+### D 预览与内部内容不一致
 
 Symptom: Word displays formula A, but double-clicking AxMath opens formula B, or the preview appears stale while the internal OLE is correct.
 
-
-
 Diagnose internal OLE content without mutating the working file:
-
-
 
 ```powershell
 
@@ -369,15 +264,9 @@ powershell -File scripts\inspect_axmath_tex.ps1 -InputDocx "<working.docx>" -Ord
 
 ```
 
-
-
 The script copies each selected AxMath to a temporary document and runs `AMSAM2TeX` **only on the copy**.
 
-
-
 Decision:
-
-
 
 - internal AxMath matches frozen source, Word preview is wrong → Class D preview/cache repair;
 
@@ -385,23 +274,15 @@ Decision:
 
 - derivative/prime content → never trust the AxMath roundtrip as a semantic donor.
 
-
-
 Do not overwrite shared WMF/preview relationships unless every object sharing that media is proven semantically identical.
 
-### Final internal-content gate and cross-page visual comparison
+## 修复后验收
 
-`strict_final_compare.py` creates temporary PDFs; when the user wants Word only or forbids PDF, follow the Word-only inspection branch in `SKILL.md` instead and do not claim the PDF-based gate passed.
+按[公式映射与终稿验收](AXMATH_CONVERSION_WORKFLOW.md#4-公式映射与终稿验收)选择 Word 页面视图或允许临时 PDF 的路径。按来源内容锚点核对每一页，放大检查受影响的公式。
 
-After all targeted repairs, make **one complete read-only internal export** from the final candidate with inspect_axmath_tex.ps1 -AllAxMath. Pass both --internal-audit <JSON> and --formula-map <SOURCE_FINAL_FORMULA_MAP.json> to strict_final_compare.py (or use the Word-only math-layout validator, but never both). The hash-bound map records each frozen-source formula's final AxMath ordinal(s), supports one source formula mapping to multiple OLEs, requires source-derived expected_tex for every source_formula, and explicitly attributes source-PDF formulas and added body-math objects. It rejects missing/duplicate/unassigned objects, stale hashes, failed/empty/control-character exports, semantic structure/prime/operator/limit mismatches, and final inventory count mismatches. Source and final object totals may differ when the map covers every target and every final OLE exactly once. A non-empty export still does not prove visual equivalence; suspicious formulas require frozen-source review.
-
-The source and final may paginate differently (the black-block incident had 19 source pages and 21 final pages). Side-by-side page *N* panels aid viewing but do not establish content correspondence. Inspect every page of each document; track matching content by question number, nearby text, or formula ordinal across page boundaries. Enlarge or crop small inline formulas until their glyphs are readable, and record both cross-page anchors and closeup evidence in the final visual review.
-
-## 6. Word/COM stability rules learned from production failures
+## Word COM 卡住或退出
 
 These are mandatory:
-
-
 
 - Use `$wordPid`, never `$PID`; PowerShell variable names are case-insensitive and `$PID` is reserved.
 
@@ -427,13 +308,9 @@ These are mandatory:
 
 - Use the frozen source for hashing/source-semantic operations. A live original may be temporarily locked in a way that blocks `Get-FileHash`; that is not permission to mutate or close the user's document.
 
-## 8. Prohibited repair behavior
-
-
+## 局部修复的边界
 
 Unless the prescribed class has failed with reproducible evidence:
-
-
 
 - no global width/height sweeps;
 
@@ -459,17 +336,11 @@ Unless the prescribed class has failed with reproducible evidence:
 
 - no repeated full-document render during repair iterations.
 
-
-
 Page count is an acceptance observation, not an optimization target.
 
-## 9. Evidence order
-
-
+## 证据优先级
 
 Use this authority order:
-
-
 
 1. user's current explicit instruction;
 
@@ -481,11 +352,9 @@ Use this authority order:
 
 5. old chat summaries or remembered explanations only as leads, never proof.
 
-
-
 If detector evidence conflicts with an old report, regenerate it. If a detector fails, fix the detector before mutating the document.
 
-## 12. Word 页面级视觉属性恢复
+## 恢复页面背景和边框
 
 重新生成 DOCX 或 AxMath 转换链不得默认丢弃原稿页面级视觉属性。
 
@@ -513,46 +382,9 @@ python scripts\restore_word_page_layout.py --reference "<source.docx>" --target 
 - `w:background`
 - `w:pgBorders`
 
-完成后仍需运行最终视觉检查。
+`restore_word_page_layout.py` 会核对 ZIP、页面属性和原有 OLE 数据。分节数量不同或页面装饰引用未复制的媒体关系会停止。完成后检查实际页面。
 
-## 13. 2026-10-08 conversion/resume and speed hardening
-
-The AxMath plugin still owns its per-macro batch size (roughly 64–66 formulas on
-2.7.0.58). **The Skill no longer caps total macro invocations at 64**. A new
-invocation continues while OfficeMath remains, but each call must strictly
-reduce the number of OfficeMath objects; unchanged or increased counts stop
-the task. Never patch AxMath internals or bypass WaitingConvert.
-
-Every completed batch saves the working DOCX and then atomically records
-`<working.docx>.conversion-checkpoint.json`, including the SHA-256 of both
-frozen source and saved working DOCX, remaining OfficeMath count, and last
-batch ordinal. Before resuming, both hashes, paths and residual count must
-match. A mismatching checkpoint must **fail closed**; never automatically
-ignore it or overwrite saved progress.
-
-Resume a previous incomplete, single-document run (use the original input
-path and the existing run directory):
-
-```powershell
-python scripts\one_click_convert.py --input "<original-source.docx>" --resume-run "<existing-run-YYYYMMDD-HHMMSS>" --numbering-scope preserve
-```
-
-Or continue only the saved conversion working copy:
-
-```powershell
-python scripts\run_skill.py --input "<frozen-source.docx>" --output "<partial-working.docx>" --resume
-```
-
-`run_skill.py` serializes this Skill's conversions with an exclusive
-per-user mutex, because AxMath shares HKCU completion state. Its dialog
-watcher closes **only confirmed** completed AxMath dialogs. The default
-30-minute per-macro/save-phase watchdog checks both owned WINWORD PID and
-process creation time before terminating a stalled **task-owned** process,
-never a pre-existing user Word. For unusual environments it can be changed
-via `--watchdog-seconds` (minimum 60). The watcher never treats a timeout
-or a missing PID proof as successful conversion.
-
-### Fast diagnosis and semantic checks
+## 撇号和集合符号
 
 `diagnose_after_conversion.py` uses lightweight static OMML inspection for
 prime/derivative and collection-operator risks. Prime-containing source
@@ -572,36 +404,7 @@ rewriting. Any page background or border mismatch is diagnosed as a separate
 page-style repair, and the final strict acceptance gate now rejects such
 mismatches even if the formula count and non-math text match.
 
-### Optional punctuation scope
-
-The default is now `--numbering-scope preserve`, which leaves punctuation
-unchanged and audits it exactly. Select `line-start` only when its changes to
-both main and parenthesized subquestion labels are wanted. If explicitly
-requested, `--numbering-scope anywhere` changes every literal Arabic digit
-or parenthesized Arabic-number label immediately followed by `、`, even
-mid-paragraph; this intentionally also changes `第1、2项` to `第1.2项`.
-It is **not suitable for normal book proofreading by default**. Use the
-same explicit numbering scope in `one_click_convert.py`,
-`diagnose_after_conversion.py`, and `strict_final_compare.py`.
-
-### Performance rules and validation
-
-- `snapshot_docx.py` opens and decodes each rendered page once when
-  cropping all formula images on that page; it never reopens the page
-  for every formula.
-- Final page-by-page source/final visual review stays mandatory. Do not
-  cache a previous Word render as "fresh final evidence" merely because
-  the DOCX hash matches; Word layout can depend on fonts/printer/runtime.
-- `restore_word_page_layout.py` writes a new output only, inserts
-  `w:pgBorders` in schema order, verifies the ZIP/page style and preserves
-  OLE/embedding bytes. It fails closed if section counts differ or a
-  page decoration references media relationships not copied.
-- Pure Python regression checks: `test_conversion_resilience.py`,
-  `test_page_style_and_semantics.py`, `test_crop_performance.py`,
-  `test_numbering_punctuation.py`, `test_prime_normalization.py`.
-  CI does not replace a real Word+AxMath smoke conversion.
-
-### 新增：独立显示公式居中偏移修复（必须视觉证实）
+## 独立显示公式偏离居中
 
 在十三月实机合成测试中，`m:oMath` 独占段落时，Word 的原生数学布局可能自动居中，但转换后的 `Equation.AxMath` 会按段落的左对齐位置显示；两者即使 Word COM `x_pt` 相同，PDF 实际像素也可能不同。现在静态检测会列出 `STANDALONE_DISPLAY_ALIGNMENT_VISUAL` 风险供逐页重点核查；**仅在源稿/完成稿视觉对比证实且明确指定公式序号后**，可执行最小修复：
 
@@ -610,5 +413,3 @@ python scripts\repair_standalone_display_alignment.py --source "<冻结源稿>" 
 ```
 
 此修复只修改确认的公式段落 `w:pPr/w:jc=center`，不碰 AxMath/OLE 嵌入内容，也不强制给所有公式居中。修复后**必须重新逐页视觉验收**。十三月实机已验证 3 个合成独立公式从错误左对齐恢复与原稿一致，并通过 `acceptance_pass=true`。实机验证只覆盖小样本，不代表 4000 公式全书已跑完。
-
-另外，编号无替换时使用字节级复制，避免将包含数千个 OLE 的 DOCX 整体重新压缩；上层会复用已计算的 frozen source 和 working 静态分析结果，减少重复 ZIP/XML 读取。

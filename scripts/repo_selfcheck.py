@@ -72,6 +72,8 @@ def main() -> int:
     numbering_contract = numbering_contract_path.read_text(encoding="utf-8") if numbering_contract_path.is_file() else ""
     conversion_workflow_path = ROOT / "docs" / "AXMATH_CONVERSION_WORKFLOW.md"
     conversion_workflow = conversion_workflow_path.read_text(encoding="utf-8") if conversion_workflow_path.is_file() else ""
+    repair_reference_path = ROOT / "docs" / "REPAIR_REFERENCE.md"
+    repair_reference = repair_reference_path.read_text(encoding="utf-8") if repair_reference_path.is_file() else ""
     background_path = ROOT / "docs" / "TECHNICAL_BACKGROUND.md"
     background = background_path.read_text(encoding="utf-8") if background_path.is_file() else ""
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -134,11 +136,10 @@ def main() -> int:
     require(
         conversion_workflow,
         [
-            "Mandatory entry protocol",
+            "预检、正式转换与诊断",
             "diagnose_after_conversion.py",
             "NEXT_ACTION.json",
-            "M1_MULTISIBLING_OMATHPARA",
-            "M2_SOURCE_VISUAL_WRAP_LOSS",
+            "REPAIR_REFERENCE.md",
             "M2-B",
             "inspect_axmath_tex.ps1",
             "source-reading from AxMath mutation",
@@ -152,10 +153,20 @@ def main() -> int:
         errors,
     )
     require(
+        repair_reference,
+        [
+            "M1_MULTISIBLING_OMATHPARA",
+            "M2_SOURCE_VISUAL_WRAP_LOSS",
+            "STOP_UNHANDLED_EMBEDDED_MATH",
+        ],
+        "docs/REPAIR_REFERENCE.md",
+        errors,
+    )
+    require(
         numbering_contract,
         [
-            "编号对齐",
-            "编号层级",
+            "各级题文",
+            "不同层级",
             "普通文字",
             "Heading",
             "PlainTextStyle1",
@@ -174,9 +185,9 @@ def main() -> int:
         [
             "NUMBERING_AND_OUTLINE.md",
             "AXMATH_CONVERSION_WORKFLOW.md",
+            "起页与分页",
             "答题留白",
-            "逐题核对",
-            "逐页在 Word",
+            "逐题逐页验收",
         ],
         "docs/MATH_LAYOUT_REFERENCE.md",
         errors,

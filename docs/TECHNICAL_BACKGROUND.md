@@ -4,7 +4,7 @@
 > 2026-11-14 更新：本文件中旧的下置极限写法建议均已被覆盖；当前统一使用 \underset{...}{\lim}，禁止依赖 \lim\limits / \nolimits。执行时以 SKILL.md 和 AXMATH_CONVERSION_WORKFLOW.md 为准。
 
 本文件保存原 README 中的技术说明、实测性能、故障案例和历史命令，仅供追溯。
-当前如何操作，必须从仓库根目录 SKILL.md 选择对应权威文档；旧命令与新流程冲突时按当前入口执行。
+当前规则与命令从 [SKILL.md](../SKILL.md) 和[项目导航](../README.md)进入。
 
 ---
 
@@ -12,7 +12,7 @@
 
 把 Microsoft Word 原生 OfficeMath / OMML 批量转换为真实可编辑的 `Equation.AxMath`，并使用冻结源稿、确定性故障分类和逐页视觉验收完成生产级收口。
 
-**开源许可：** [MIT](LICENSE)（只覆盖本仓库的自有代码，不授权 Word / AxMath 商业软件）。[贡献指南](CONTRIBUTING.md) · [安全说明](SECURITY.md) · [变更记录](CHANGELOG.md) · [维护与验证证据](docs/MAINTAINERS.md)。真正运行转换需要另行取得并合法安装 Microsoft Word 与 AxMath；CI 静态测试不能替代逐页人工视觉验收。
+**开源许可：** [MIT](../LICENSE)（只覆盖本仓库的自有代码，不授权 Word / AxMath 商业软件）。[贡献指南](../CONTRIBUTING.md) · [安全说明](../SECURITY.md) · [变更记录](../CHANGELOG.md) · [维护与验证证据](MAINTAINERS.md)。真正运行转换需要另行取得并合法安装 Microsoft Word 与 AxMath；CI 静态测试不能替代逐页人工视觉验收。
 
 ## 最重要的一句话
 

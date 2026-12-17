@@ -25,7 +25,7 @@ Open an issue with OS, Python/Word/AxMath versions, the command used, expected a
 
 1. Preserve the frozen source and default non-overwrite behavior. Never change a file in place merely to make a test pass.
 2. Add a minimal reproducible regression test for logic or parsing changes.
-3. Keep `SKILL.md`, `README.md` and any affected `docs/` files consistent.
+3. Update the document that owns each rule or workflow. Update the links in [SKILL.md](SKILL.md) and [README.md](README.md) when routing changes.
 4. Run the no-Office regression suite and PowerShell parsing checks, then report which manual Word/AxMath visual checks were *actually* performed.
 5. Do not assert `acceptance_pass=true` without the documented internal-content and per-page visual review.
 

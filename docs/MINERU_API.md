@@ -1,6 +1,13 @@
-# MinerU API 入口（GPT 直连 / Codex 网页长队列备用）
+# MinerU 识别、恢复与交接
 
-## 唯一命令
+## 选择识别渠道
+
+- Codex 优先使用当前对话侧栏已登录的 MinerU 网页。预计排队超过 120 秒、连续 60 秒无进展或网页卡住时，使用本机 API。后台任务按当前用户要求选择已授权的后台渠道。
+- GPT 在本机运行时可以直接用 API。网页导出的原始 DOCX 同样保留为 `mineru_original.docx`。
+
+[API 命令](#api-命令与恢复) · [按问题定位](#按问题定位) · [交接给 AxMath](#与-axmath-主链的交接)
+
+## API 命令与恢复
 
 从 AxMath Skill 仓库根目录运行：
 
@@ -24,8 +31,6 @@
 
 - 专用 Token 只保存在本机 secrets\mineru_token.txt，由脚本读取；不放在 SKILL.md、README、命令行、环境变量或任务 JSON。
 - .gitignore 已忽略整个 secrets\ 目录。绝不提交、push、复制到共享目录或输出 Token。
-- **GPT 路线：** 在本机执行时可直接调用本 API 生成 MinerU DOCX。
-- **Codex 路线：** 先使用当前 Codex 对话自己的侧边栏浏览器和已登录的 MinerU 网页，不需要 Token。网页预计排队超过 120 秒、连续 60 秒无进展或前端卡住时，用户已明确授权 Codex 在本机调用本 API 作为 PDF → DOCX 备用通道。
 - Codex 的授权只限 MinerU PDF → DOCX 阶段，不延伸到 AxMath 转换阶段或其他任务；若当前任务提示词明确禁止 Token，必须遵守。不得把 Token 写入提示词、命令行参数、日志、Git、共享文件或输出。
 
 ## API 固定流程
@@ -67,8 +72,4 @@
 
 ## 与 AxMath 主链的交接
 
-MinerU 完成后，将 mineru_ready.json 中的 mineru_docx 作为输入，先执行 AxMath Skill 的 DOCX 预检：
-
-    python scripts\one_click_convert.py --input "D:\任务\mineru_workspace\mineru_original.docx" --inspect-only
-
-预检通过后只运行一次正式转换；已有 READY_FOR_GPT_REVIEW.json 时按 SKILL.md 的 resume / diagnose 路线继续。不要把 PDF 直接传给 one_click_convert.py，它是 DOCX → AxMath 转换入口，不是 MinerU 上传器。
+保留 `mineru_original.docx`、原 PDF 及 MinerU 原始结果。网页路线使用导出的 `mineru_original.docx`，API 路线使用 `mineru_ready.json` 中 `mineru_docx` 指向的文件。对其副本先按[练习册规则](MATH_LAYOUT_REFERENCE.md)核对原 PDF，再按 [AxMath 转换工作流](AXMATH_CONVERSION_WORKFLOW.md)冻结工作稿、建图和预检。已有转换运行时从该运行的断点继续。

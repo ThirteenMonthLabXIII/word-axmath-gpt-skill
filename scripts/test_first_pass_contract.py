@@ -15,13 +15,20 @@ def main() -> int:
     punctuation = (ROOT / "scripts" / "normalize_body_punctuation.py").read_text(encoding="utf-8")
     powershell = (ROOT / "scripts" / "axmath_prime_contract.ps1").read_text(encoding="utf-8")
 
-    assert "公式转换首轮硬规则" in skill
-    assert workflow.index("首轮生成硬规则") < workflow.index("## 1. Mandatory entry protocol")
-    for text in (skill, readme, workflow):
-        for token in ("SOURCE_FINAL_FORMULA_MAP", "source_formula_visual", "added_body_math", "AMSMML2AM", "AMSTeX2AM"):
-            assert token in text, (token, "missing from first-pass docs")
-        assert "\\underset" in text
-        assert "\\smallint" in text
+    workflow_target = "(docs/AXMATH_CONVERSION_WORKFLOW.md)"
+    assert workflow_target in skill
+    assert workflow_target in readme
+    assert workflow.index("## 0. 首轮生成硬规则") < workflow.index("## 1. 预检、正式转换与诊断")
+    for token in (
+        "SOURCE_FINAL_FORMULA_MAP",
+        "source_formula_visual",
+        "added_body_math",
+        "AMSMML2AM",
+        "AMSTeX2AM",
+    ):
+        assert token in workflow, (token, "missing from the conversion workflow")
+    assert "\\underset" in workflow
+    assert "\\smallint" in workflow
 
     for token in ("w:numPr", "w:numId", "w:ilvl", "LISTNUM", "SEQ", "AUTONUM", "w:outlineLvl", "悬挂", "制表位", "左边界", "不留空格"):
         assert token in numbering, token
