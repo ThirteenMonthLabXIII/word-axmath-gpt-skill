@@ -15,7 +15,7 @@ def main() -> int:
     punctuation = (ROOT / "scripts" / "normalize_body_punctuation.py").read_text(encoding="utf-8")
     powershell = (ROOT / "scripts" / "axmath_prime_contract.ps1").read_text(encoding="utf-8")
 
-    assert "首轮生成硬规则" in skill
+    assert "公式转换首轮硬规则" in skill
     assert workflow.index("首轮生成硬规则") < workflow.index("## 1. Mandatory entry protocol")
     for text in (skill, readme, workflow):
         for token in ("SOURCE_FINAL_FORMULA_MAP", "source_formula_visual", "added_body_math", "AMSMML2AM", "AMSTeX2AM"):

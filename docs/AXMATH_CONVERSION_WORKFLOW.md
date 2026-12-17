@@ -21,7 +21,7 @@
 #### 0. 冻结源稿与正文标点
 
 - 原 PDF/DOCX 永不覆盖。MinerU 输出先保存为 mineru_original.docx；已有 DOCX 也先无覆盖备份并记录原始哈希。原始稿保留供题号、公式及正文核对。
-- 从原始稿制作排版工作副本：先盘点题号、题图、现有公式及待转成公式的正文数学内容，并记录真实显示的编号。按本技能要求处理已确认的编号结构、半角标点和空格，识别文字与现有或待生成的行内公式之间的边界空格，并登记变化；正文与公式的其他标点默认保留。分页选项、文字段落与题图的角色也在该阶段按规则准备。完成准备后再冻结为 frozen_source.docx，记录该副本的哈希并以它进入转换链；原始稿仍用于核对语义与编号。冻结后不要再改写该副本。
+- 从原始稿制作排版工作副本：先盘点题号、题图、现有公式及待转成公式的正文数学内容，并记录真实显示的原编号、小节与新题号的对应。新排默认每小节从 1 连续编号，题干能同行就不人为换行。按本技能要求处理已确认的编号结构、半角标点和空格，识别文字与现有或待生成的行内公式之间的边界空格，并登记变化；正文与公式的其他标点默认保留。分页选项、文字段落与题图的角色也在该阶段按规则准备。完成准备后再冻结为 frozen_source.docx，记录该副本的哈希并以它进入转换链；原始稿仍用于核对语义与编号。冻结后不要再改写该副本。
 - 只有用户本次明确要求把正文中文句号改为英文句点时，才对排版工作副本使用下面的专用脚本生成冻结副本。它只处理主文档正文普通 w:t 文本节点中的中文句号，不进入 AxMath OLE、OfficeMath、图片/图表、字段、文本框或页眉页脚；并验证 DOCX 中除 word/document.xml 外的其他包部件全部保持原样。
 - 执行标点转换时报告必须记录替换数量，且普通正文残留数为 0。禁止用 Word 全局查找替换或直接修改 OLE 内部。
 
@@ -32,7 +32,7 @@ frozen_source.docx 是后续所有预检、公式目标清单和转换的唯一�
 #### 1. 题号首轮写成普通文字
 
 - 生成前运行只读编号检查，并读取 Word 实际显示的题号；检查段落/样式继承链中的 w:numPr、w:numId、w:ilvl、numbering.xml、LISTNUM/SEQ/AUTONUM 字段、w:pStyle 和有效 w:outlineLvl。不得只凭缩进判断。
-- 题号直接写入正文文字，例如 `1.题干`、`(1).小问`；保留原序号、跳号、星号和逻辑层级，编号数字、句点和括号采用英文半角。禁止自动编号、多级列表、编号域和 Heading 折叠身份。
+- 主问题号直接写入正文文字，整册新排时每小节按题目顺序从 1 连续编号、跨页续号；保留星号及小问标号。当前任务明确要求保留原题号、跳号或只改局部时按本次要求执行。禁止自动编号、多级列表、编号域和 Heading 折叠身份。
 - 题文各级在规定正文左右缩进内对齐，保留用户已设置的缩进，取消首行/悬挂缩进和编号用制表位，编号后不留空格；题图和图号居中。标题与所有其他段落的四项分页选项均关闭；文字与相邻公式之间不留空格。实施和门槛见 [LAYOUT_RULES.md](LAYOUT_RULES.md)。
 
     python scripts\inspect_question_numbering.py "frozen_source.docx"
@@ -115,6 +115,8 @@ python scripts\diagnose_after_conversion.py --source "<frozen_source>" --working
 
 读取 `NEXT_ACTION.json`。当其 `status=ready_for_strict_final_compare` 时直接进入第 4 节最终验收；如指出特定异常，只按第 3 节的修复类处理，不进入无意义全书扫描。正常诊断只使用 DOCX/XML 快筛和必要的少量 Word 证实；`--deep-geometry` 仅在真实视觉问题难以定位时显式使用。
 
+诊断建议可能仍指向会生成临时 PDF 的 strict_final_compare.py；默认只交 Word 时按本页 Word 页面视图分支验收，不照搬该 PDF 路线。
+
 预检会检查冻结原稿可读性、OfficeMath/AxMath 数量、段落、Windows Word PID、AxMath.dotm、PowerShell、Python 依赖（psutil、pywin32、lxml、numpy、Pillow、PyMuPDF、omml2latex）。中文路径控制台编码错误不等于 DOCX 损坏。
 
 **旧式公式预检与阻断**：预检额外输出所有 OLE 的 `ProgID`、所在 Word story/段落、异常对象清单；可单独运行 `python scripts/embedded_object_inventory.py "<docx>"` 定位。当 `state=blocked_unhandled_embedded_math` 时，禁止执行正式转换。通常须在**新 DOCX** 逐式核对旧式公式、恢复为原生 OfficeMath，重新预检通过后再转换；若用户明确禁止使用 Equation/OfficeMath，则不得执行恢复环节，须寻找现有合规的 AxMath 原生处理方式，无法实现时如实说明。若出现 Word“Equation Editor 3.0 → OfficeMath”对话框，不得直接对全部公式批量确认；自动弹窗不证明数学语义正确。
@@ -176,7 +178,7 @@ AxMath 内部公式与预览不一致时用 `inspect_axmath_tex.ps1` **只在临
 
 ## 4. 正式逐页验收（必做）
 
-**先确认交付限制。** 本节的 `strict_final_compare.py` 会生成临时 PDF；当用户只要 Word 或禁止导出 PDF 时，不运行该命令或 `axmath.py compare`，先完成下面的内部导出，再按本节末尾的“Word 页面视图”分支验收。不得为了套用默认验收流程违背用户要求。
+**先确认交付限制。** 本节的 `strict_final_compare.py` 会生成临时 PDF；默认只交 Word、不生成 PDF 时，不运行该命令或 `axmath.py compare`，先完成下面的内部导出，再按本节末尾的“Word 页面视图”分支验收。不得为了套用默认验收流程违背用户要求。
 
 只有诊断队列不含待修复/未批准的关键语义风险时，**先对最终候选稿全部 AxMath 做一次只读内部导出**。对象数量正确、页面看着正常，都不能替代这一门禁；空内容或控制字符必须回到 Class E。`-Ordinals` 仍限于局部诊断，最终完整审核使用 `-AllAxMath`：
 
@@ -201,14 +203,14 @@ python scripts\finalize_visual_review.py --report "<final-review>\STRICT_FINAL_C
 
 **允许导出 PDF 时**，仅完整内部导出通过、`acceptance_pass=true`、最终非 AxMath 的 OLE 对象为零、非正文 OfficeMath 残留为零、全部公式可编辑、源稿未变、无遗留本任务 Word 进程，才是正式完成。不能用静态检查通过、对象数相同、页数相同、截图文件存在或完成宏返回码代替真实逐页检查。内部导出证明非空与可读取；非空但语义错误仍靠来源对照和视觉审查识别。
 
-**用户只要求 Word 或明确不导出 PDF 时**：本仓库当前 `strict_final_compare.py`、`axmath.py compare` 和 `snapshot_docx.py` 的 `full` 模式会生成临时 PDF，禁止调用；不把其 `acceptance_pass` 写成已通过。仍执行 `-AllAxMath`、嵌入对象清点、源/结果哈希和内容核对，可按需使用 `snapshot_docx.py ... --profile geometry` 与 `audit_docx.py` 做不导出 PDF 的结构辅助检查；在真实 Word 页面视图逐页查看候选稿，并按题号及原始资料逐题核实公式、配图、图注和留白，记录实际看过的页码和发现的问题。报告分别写明已完成的 Word 视觉核查与未运行的 PDF 型严格比较；某项无法完成时不得声称全部验收通过。普通排版任务按排版参考文件检查，不凭空启动公式转换。
+**默认只交 Word、不导出 PDF 时**：本仓库当前 `strict_final_compare.py`、`axmath.py compare` 和 `snapshot_docx.py` 的 `full` 模式会生成临时 PDF，禁止调用；不把其 `acceptance_pass` 写成已通过。仍执行 `-AllAxMath`、嵌入对象清点、源/结果哈希和内容核对，可按需使用 `snapshot_docx.py ... --profile geometry` 与 `audit_docx.py` 做不导出 PDF 的结构辅助检查；在真实 Word 页面视图逐页查看候选稿，并按题号及原始资料逐题核实公式、配图、图注和留白，记录实际看过的页码和发现的问题。报告分别写明已完成的 Word 视觉核查与未运行的 PDF 型严格比较；某项无法完成时不得声称全部验收通过。普通排版任务按排版参考文件检查，不凭空启动公式转换。
 
 ## 5. 输出、选项与性能纪律
 
 正常成功仅需 `SOURCE_STATE.json`（原稿预检和断点来源）、`READY_FOR_GPT_REVIEW.json`（**唯一转换交接状态**）、冻结源稿、可恢复转换工作稿、`.conversion-checkpoint.json`、`.skill-report.json` 和必要的 AxMath watcher 日志。
 
 - 没有可替换编号时，`working_docx` **直接指向转换工作稿**，不复制整份含 OLE 的 DOCX。
-- 转换及核查默认 `--numbering-scope preserve`，仅表示转换链本身不改编号，并不等于已满足排版要求。先在排版工作稿按 [NUMBERING_AND_OUTLINE.md](NUMBERING_AND_OUTLINE.md) 把已确认的编号写成英文半角普通文字、去掉编号后的空格，再冻结该稿进入转换链。`line-start` 只处理部分顿号，不能完成括号、列表物化或空格修复；`anywhere` 还可能改变 `第1、2项`，不得用它做全文替换。旧运行目录续跑前检查其原编号策略，所有阶段保持一致。
+- 转换及核查默认 `--numbering-scope preserve`，仅表示转换链本身不改编号，并不等于已满足排版要求。先在排版工作稿按 [NUMBERING_AND_OUTLINE.md](NUMBERING_AND_OUTLINE.md) 完成逐小节连续编号并写成英文半角普通文字、去掉编号后的空格，再冻结该稿进入转换链。`line-start` 只处理部分顿号，不能完成括号、列表物化或空格修复；`anywhere` 还可能改变 `第1、2项`，不得用它做全文替换。旧运行目录续跑前检查其原编号策略，所有阶段保持一致。
 - `normalize_numbering_punctuation.py` 只替换文本标点，不会把自动编号变为普通文字。题号应为普通文字时，先根据 Word 实际列表标签在工作副本逐题转成普通文本，再用 `python scripts/inspect_question_numbering.py "<docx>"` 排查直接或样式继承的列表、编号域及大纲标题，并在 Word 确认候选位置；脚本结果只供定位，不能代替逐题核实。
 - 正常成功不写多份内容重复的运行结果、控制状态和日志 JSON；失败时保留诊断与恢复证据。旧运行目录中的历史文件不主动删除。
 - 只有异常时才生成详细修复文件；无超宽公式不启动 Word 多行探针，无撇号风险不生成撇号审核表。

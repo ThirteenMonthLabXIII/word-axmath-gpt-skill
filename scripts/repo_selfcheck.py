@@ -154,8 +154,8 @@ def main() -> int:
     require(
         numbering_contract,
         [
-            "同级编号",
-            "不同层级",
+            "编号对齐",
+            "编号层级",
             "普通文字",
             "Heading",
             "PlainTextStyle1",
@@ -174,8 +174,9 @@ def main() -> int:
         [
             "NUMBERING_AND_OUTLINE.md",
             "AXMATH_CONVERSION_WORKFLOW.md",
-            "留白与分页",
-            "逐题逐页验收",
+            "答题留白",
+            "逐题核对",
+            "逐页在 Word",
         ],
         "docs/MATH_LAYOUT_REFERENCE.md",
         errors,
